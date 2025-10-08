@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Power Plant Safety Induction — Interactive (5-min)</title>
+<style>
+  :root { --bg:#0b1020; --card:#121933; --text:#e9edf7; --muted:#9fb0d6; --accent:#4da3ff; --ok:#20c997; --warn:#ffc107; --danger:#ff6b6b; }
+  * { box-sizing:border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif; }
+  body { margin:0; background:linear-gradient(180deg, #0b1020, #0b1020 40%, #0f1530); color:var(--text); }
+  .container { max-width: 1100px; margin: 24px auto 80px; padding: 0 16px; }
+  header h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  header p { margin:0; color:var(--muted); }
+  .player { background:var(--card); border:1px solid #1d2750; border-radius:16px; padding:16px; margin-top:16px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  video { width:100%; height:auto; border-radius:12px; background:#000; }
+  .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.82rem; background:#18224a; color:var(--muted); border:1px solid #22306b; margin: 8px 0 0; }
+  dialog { width:min(760px, 96vw); border:1px solid #24336e; border-radius:16px; padding:0; background:#0e1533; color:var(--text); box-shadow: 0 12px 36px rgba(0,0,0,.55); }
+  .modal-header { padding:16px 20px; border-bottom:1px solid #1f2b5e; display:flex; align-items:center; gap:10px; }
+  .modal-title { font-weight:600; font-size:1.1rem; }
+  .modal-body { padding:18px 20px; }
+  .q { margin: 0 0 16px; padding:14px; border:1px solid #22306b; border-radius:12px; background:#0c1330; }
+  .q h4 { margin:0 0 8px; font-size:1rem; }
+  .opts { display:grid; gap:8px; margin-top:6px; }
+  .opts label { display:flex; gap:10px; align-items:flex-start; background:#0e173a; padding:10px 12px; border:1px solid #203064; border-radius:10px; cursor:pointer; }
+  .modal-footer { padding:14px 20px; border-top:1px solid #1f2b5e; display:flex; gap:10px; justify-content:flex-end; }
+  button { appearance:none; border:none; border-radius:10px; padding:10px 14px; font-weight:600; cursor:pointer; }
+  .btn-primary { background:var(--accent); color:#031027; }
+  .btn-ghost { background:transparent; color:var(--muted); border:1px solid #2a3a7e; }
+  .btn-ok { background:var(--ok); color:#042214; }
+  .summary { margin-top:18px; padding:14px; background:#0f173a; border:1px solid #22306b; border-radius:12px; color:var(--muted); font-size:.95rem; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+  footer { position:fixed; bottom:0; left:0; right:0; background:#0b112c; border-top:1px solid #182251; padding:10px 16px; color:var(--muted); font-size:.92rem; }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Power Plant Safety Induction — Interactive</h1>
+      <p>~5 min video • Auto-pauses at checkpoints • Final quiz • Download/Email results</p>
+      <span class="badge">Standalone HTML · No backend required</span>
+    </header>
+
+    <section class="player">
+      <!-- Replace src with your path (e.g., /video/output_720p.mp4) -->
+      <video id="video" controls preload="metadata" src="/video/output_720p.mp4" poster="/assets/poster.jpg"></video>
+      <div class="summary" id="status"><strong>Status:</strong> Ready. The video will pause at checkpoints for questions.</div>
+      <div class="actions">
+        <button class="btn-ghost" id="btnReset">Reset progress</button>
+        <button class="btn-ghost" id="btnExport">Download CSV</button>
+        <button class="btn-primary" id="btnEmail">Email Results</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Checkpoint Modal -->
+  <dialog id="checkpointModal">
+    <div class="modal-header"><span class="modal-title">Checkpoint • Safety Knowledge Check</span></div>
+    <form method="dialog" id="checkpointForm">
+      <div class="modal-body" id="checkpointBody"></div>
+      <div class="modal-footer">
+        <button class="btn-ghost" value="cancel">Cancel</button>
+        <button class="btn-primary" value="submit">Submit Answers</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Final Quiz Modal -->
+  <dialog id="finalModal">
+    <div class="modal-header"><span class="modal-title">Final Quiz • Safety Induction</span></div>
+    <form method="dialog" id="finalForm">
+      <div class="modal-body" id="finalBody"></div>
+      <div class="modal-footer">
+        <button class="btn-ghost" value="cancel">Cancel</button>
+        <button class="btn-ok" value="submit">Submit Quiz</button>
+      </div>
+    </form>
+  </dialog>
+
+<script>
+/* ========= UPDATED for ~5-min video =========
+   Checkpoints at:
+   - 00:45 (45s): PPE overview
+   - 02:00 (120s): PTW/LOTO basics
+   - 03:30 (210s): Emergencies & assembly
+*/
+const quizPlan = [
+  {
+    time: 45, id: "ppe",
+    questions: [
+      { id:"ppe-1", type:"mcq", text:"Which items are core PPE in operational areas?", options:["Safety glasses","Hearing protection","Flip flops"], correct:[0,1], allowMultiple:true },
+      { id:"ppe-2", type:"tf",  text:"High-vis vests are optional inside the plant.", correct:false }
+    ]
+  },
+  {
+    time: 120, id: "ptw",
+    questions: [
+      { id:"ptw-1", type:"mcq", text:"PTW/LOTO is required for…", options:["Confined space entry","Live electrical work","Changing office toner"], correct:[0,1], allowMultiple:true },
+      { id:"ptw-2", type:"short", text:"What does LOTO stand for?" }
+    ]
+  },
+  {
+    time: 210, id: "emerg",
+    questions: [
+      { id:"emerg-1", type:"mcq", text:"On alarm, you should:", options:["Make area safe & go to assembly","Finish the task then leave","Hide in a room"], correct:[0], allowMultiple:false },
+      { id:"emerg-2", type:"tf",  text:"Visitors must also report to the assembly point.", correct:true }
+    ]
+  }
+];
+
+// Final quiz triggered when video ends (~5:00)
+const finalQuiz = [
+  { id:"final-1", type:"mcq", text:"Select ALL correct statements:", options:[
+      "Everyone must follow PTW/LOTO rules.",
+      "You may remove ear protection in turbine hall if it sounds quiet.",
+      "Report hazards and near-misses promptly."
+    ], correct:[0,2], allowMultiple:true
+  },
+  { id:"final-2", type:"tf",  text:"Housekeeping includes keeping walkways clear and cleaning spills.", correct:true },
+  { id:"final-3", type:"short", text:"Name one person/role you must notify after a near-miss." }
+];
+
+// ------- App state & helpers -------
+const state = { answeredCheckpoints:new Set(), answers:{}, score:0, totalAutoGraded:0, finished:false };
+const video = document.getElementById('video');
+const statusBox = document.getElementById('status');
+const checkpointModal = document.getElementById('checkpointModal');
+const checkpointBody  = document.getElementById('checkpointBody');
+const checkpointForm  = document.getElementById('checkpointForm');
+const finalModal = document.getElementById('finalModal');
+const finalBody  = document.getElementById('finalBody');
+const finalForm  = document.getElementById('finalForm');
+const btnReset = document.getElementById('btnReset');
+const btnExport = document.getElementById('btnExport');
+const btnEmail  = document.getElementById('btnEmail');
+
+const fmtSecs = s => `${String(Math.floor(s/60)).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+const nowISO = () => new Date().toISOString();
+const setStatus = msg => statusBox.innerHTML = `<strong>Status:</strong> ${msg}`;
+
+function gradeOne(q, val){
+  if (q.type === "tf") return val === q.correct;
+  if (q.type === "mcq") {
+    const a = Array.isArray(val) ? [...val].sort() : [val];
+    const b = [...q.correct].sort();
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+  return null; // short text not auto-graded
+}
+function renderQuestions(container, items){
+  container.innerHTML = "";
+  items.forEach((q,i)=>{
+    const wrap = document.createElement('div'); wrap.className = "q";
+    const h = document.createElement('h4'); h.textContent = `${i+1}. ${q.text}`; wrap.appendChild(h);
+    if (q.type==="mcq"){
+      const opts = document.createElement('div'); opts.className="opts";
+      q.options.forEach((opt,idx)=>{
+        const label=document.createElement('label');
+        const input=document.createElement('input');
+        input.type=q.allowMultiple?"checkbox":"radio"; input.name=q.id; input.value=idx;
+        label.appendChild(input); label.appendChild(document.createTextNode(opt));
+        opts.appendChild(label);
+      });
+      wrap.appendChild(opts);
+    } else if (q.type==="tf"){
+      const opts=document.createElement('div'); opts.className="opts";
+      [["True",true],["False",false]].forEach(([txt,val])=>{
+        const label=document.createElement('label');
+        const input=document.createElement('input');
+        input.type="radio"; input.name=q.id; input.value=val;
+        label.appendChild(input); label.appendChild(document.createTextNode(txt));
+        opts.appendChild(label);
+      });
+      wrap.appendChild(opts);
+    } else if (q.type==="short"){
+      const ta=document.createElement('textarea');
+      ta.name=q.id; ta.rows=3; ta.placeholder="Type your answer…";
+      ta.style.cssText="width:100%;background:#0e173a;color:var(--text);border:1px solid #203064;border-radius:8px;padding:8px 10px;";
+      wrap.appendChild(ta);
+    }
+    container.appendChild(wrap);
+  });
+}
+function readAnswers(items, formEl){
+  const out={};
+  items.forEach(q=>{
+    if (q.type==="mcq"){
+      const inputs=[...formEl.querySelectorAll(`[name="${q.id}"]`)];
+      const checked=inputs.filter(x=>x.checked).map(x=>Number(x.value));
+      out[q.id]=q.allowMultiple?checked:(checked[0]??null);
+    } else if (q.type==="tf"){
+      const v=formEl.querySelector(`[name="${q.id}"]:checked`);
+      out[q.id]=v ? (v.value==="true") : null;
+    } else if (q.type==="short"){
+      out[q.id]=(formEl.querySelector(`[name="${q.id}"]`)?.value||"").trim();
+    }
+  });
+  return out;
+}
+function serializeCSV(){
+  const rows=[["Question ID","Answer","Correct","Timestamp"]];
+  for (const [qid,obj] of Object.entries(state.answers)){
+    rows.push([qid, JSON.stringify(obj.value), obj.correct, obj.ts]);
+  }
+  rows.push(["__SCORE__", state.score, `out of ${state.totalAutoGraded}`, ""]);
+  return rows.map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(",")).join("\n");
+}
+function download(filename, content, mime="text/plain"){
+  const blob=new Blob([content],{type:mime});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=filename; a.click();
+  URL.revokeObjectURL(url);
+}
+function openMailClient(to, subject, body){
+  const link=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  window.location.href=link;
+}
+
+// ------- Events -------
+video.addEventListener('timeupdate', ()=>{
+  const t = Math.floor(video.currentTime);
+  for (const cp of quizPlan){
+    if (t >= cp.time && !state.answeredCheckpoints.has(cp.id)){
+      video.pause();
+      setStatus(`Paused at ${fmtSecs(cp.time)} for checkpoint: ${cp.id}`);
+      state.answeredCheckpoints.add(cp.id);
+      renderQuestions(checkpointBody, cp.questions);
+      checkpointModal.showModal();
+      break;
+    }
+  }
+});
+video.addEventListener('ended', ()=>{
+  if (!state.finished){
+    setStatus("Video complete. Final quiz will appear.");
+    renderQuestions(finalBody, finalQuiz);
+    finalModal.showModal();
+  }
+});
+
+checkpointForm.addEventListener('close', ()=>{
+  if (checkpointForm.returnValue==="submit"){
+    const lastId=[...state.answeredCheckpoints].slice(-1)[0];
+    const cp = quizPlan.find(c=>c.id===lastId);
+    const ans = readAnswers(cp.questions, checkpointForm);
+    cp.questions.forEach(q=>{
+      const val=ans[q.id];
+      const corr=gradeOne(q,val);
+      if (corr===true) state.score += 1;
+      if (corr!==null) state.totalAutoGraded += 1;
+      state.answers[q.id]={value:val, correct:corr, ts:nowISO()};
+    });
+    setStatus(`Checkpoint “${cp.id}” submitted. Score so far: ${state.score}/${state.totalAutoGraded}.`);
+    checkpointForm.reset();
+    video.play();
+  } else {
+    setStatus("Checkpoint dismissed. You can rewind to retry if needed.");
+    checkpointForm.reset();
+    video.play();
+  }
+});
+
+finalForm.addEventListener('close', ()=>{
+  if (finalForm.returnValue==="submit"){
+    const ans = readAnswers(finalQuiz, finalForm);
+    finalQuiz.forEach(q=>{
+      const val=ans[q.id];
+      const corr=gradeOne(q,val);
+      if (corr===true) state.score += 1;
+      if (corr!==null) state.totalAutoGraded += 1;
+      state.answers[q.id]={value:val, correct:corr, ts:nowISO()};
+    });
+    state.finished=true;
+    const pct = state.totalAutoGraded ? Math.round(100*state.score/state.totalAutoGraded) : 0;
+    setStatus(`Final quiz submitted. Score: ${state.score}/${state.totalAutoGraded} (${pct}%). Download CSV or email results.`);
+    finalForm.reset();
+  } else {
+    setStatus("Final quiz dismissed.");
+    finalForm.reset();
+  }
+});
+
+document.getElementById('btnReset').addEventListener('click', ()=>{
+  if (!confirm("Reset all progress and answers?")) return;
+  state.answeredCheckpoints.clear();
+  state.answers={}; state.score=0; state.totalAutoGraded=0; state.finished=false;
+  video.currentTime=0; video.pause();
+  setStatus("Progress reset. Start the video again.");
+});
+document.getElementById('btnExport').addEventListener('click', ()=>{
+  const csv=serializeCSV();
+  const stamp=new Date().toISOString().replace(/[:.]/g,'-');
+  download(`safety_induction_results_${stamp}.csv`, csv, "text/csv");
+});
+document.getElementById('btnEmail').addEventListener('click', ()=>{
+  const to   = prompt("Send results to (email):", "trainer@example.com"); if(!to) return;
+  const name = prompt("Learner name (optional):", "") || "";
+  const email= prompt("Learner email (optional):", "") || "";
+  const pct  = state.totalAutoGraded ? Math.round(100*state.score/state.totalAutoGraded) : 0;
+  let body=`Power Plant Safety Induction — Results (5-min)\n\n`;
+  if (name)  body += `Name: ${name}\n`;
+  if (email) body += `Learner Email: ${email}\n`;
+  body += `Score: ${state.score}/${state.totalAutoGraded} (${pct}%)\n\nAnswers:\n`;
+  for (const [qid,obj] of Object.entries(state.answers)){
+    body += `- ${qid}: ${typeof obj.value === 'object' ? JSON.stringify(obj.value) : obj.value} (correct: ${obj.correct}) at ${obj.ts}\n`;
+  }
+  openMailClient(to, "Safety Induction Results", body);
+});
+</script>
+</body>
+</html>
